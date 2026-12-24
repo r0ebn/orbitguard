@@ -138,8 +138,27 @@ export function extractSignedTransfer(payload: unknown): SignedTransferTerms {
     throw new Error("transfer args are not (address, address, i128)");
   }
 
-  const credentials = rec(rec(entry?.credentials)?.address);
+  // Soroban credentials have several shapes in the SDK's JSON form:
+  // address (v1), address_v2 (what the live x402 exact client produces),
+  // address_with_delegates wrapping address_credentials, and the bare
+  // string "source_account", where authorization comes from the envelope
+  // signature of the transaction source account instead of an auth-entry
+  // signature. Reading only `address` made every real V2 payload look
+  // unsigned, so all shapes are handled explicitly.
+  const rawCredentials = entry?.credentials;
+  const credentialsRec = rec(rawCredentials);
+  const credentials =
+    rec(credentialsRec?.address) ??
+    rec(credentialsRec?.address_v2) ??
+    rec(rec(credentialsRec?.address_with_delegates)?.address_credentials);
+  const isSourceAccount = rawCredentials === "source_account";
   const signature = credentials?.signature;
+  const envelopeSignatures = [
+    rec(envelope.tx)?.signatures,
+    rec(rec(envelope.fee_bump)?.tx)?.signatures,
+    rec(envelope.fee_bump)?.signatures,
+  ].find((s) => Array.isArray(s) && s.length > 0) as unknown[] | undefined;
+  const sourceAccount = str(txBody?.source_account);
   const subInvocations = Array.isArray(root?.sub_invocations) ? root.sub_invocations.length : 0;
   return {
     assetContract,
@@ -147,12 +166,14 @@ export function extractSignedTransfer(payload: unknown): SignedTransferTerms {
     payTo,
     amountBaseUnits,
     amount: formatAmount(BigInt(amountBaseUnits)),
-    credentialAddress: str(credentials?.address),
+    credentialAddress: isSourceAccount ? sourceAccount : str(credentials?.address),
     signatureExpirationLedger:
       typeof credentials?.signature_expiration_ledger === "number"
         ? credentials.signature_expiration_ledger
         : null,
-    hasSignature: signature !== undefined && signature !== "void" && rec(signature)?.void === undefined,
+    hasSignature: isSourceAccount
+      ? envelopeSignatures !== undefined && sourceAccount === from
+      : signature !== undefined && signature !== "void" && rec(signature)?.void === undefined,
     subInvocations,
   };
 }
