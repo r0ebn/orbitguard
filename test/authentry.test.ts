@@ -23,6 +23,7 @@ async function signedPayload(opts: {
   amountBaseUnits: bigint;
   assetContract?: string;
   sign?: boolean;
+  credentials?: "address" | "addressV2" | "sourceAccount";
 }): Promise<{ transaction: string }> {
   const assetContract = opts.assetContract ?? XLM_CONTRACT;
   const args = [
@@ -35,22 +36,26 @@ async function signedPayload(opts: {
     functionName: "transfer",
     args,
   });
+  const innerCredentials = new xdr.SorobanAddressCredentials({
+    address: Address.fromString(opts.payer.publicKey()).toScAddress(),
+    nonce: xdr.Int64.fromString("424242"),
+    signatureExpirationLedger: 999_999,
+    signature: xdr.ScVal.scvVoid(),
+  });
   const entry = new xdr.SorobanAuthorizationEntry({
-    credentials: xdr.SorobanCredentials.sorobanCredentialsAddress(
-      new xdr.SorobanAddressCredentials({
-        address: Address.fromString(opts.payer.publicKey()).toScAddress(),
-        nonce: xdr.Int64.fromString("424242"),
-        signatureExpirationLedger: 999_999,
-        signature: xdr.ScVal.scvVoid(),
-      }),
-    ),
+    credentials:
+      opts.credentials === "sourceAccount"
+        ? xdr.SorobanCredentials.sorobanCredentialsSourceAccount()
+        : opts.credentials === "addressV2"
+          ? xdr.SorobanCredentials.sorobanCredentialsAddressV2(innerCredentials)
+          : xdr.SorobanCredentials.sorobanCredentialsAddress(innerCredentials),
     rootInvocation: new xdr.SorobanAuthorizedInvocation({
       function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(invokeArgs),
       subInvocations: [],
     }),
   });
   const auth =
-    opts.sign === false
+    opts.sign === false || opts.credentials === "sourceAccount"
       ? entry
       : await authorizeEntry(entry, opts.payer, 999_999, Networks.TESTNET);
   const tx = new TransactionBuilder(new Account(opts.payer.publicKey(), "0"), {
@@ -65,6 +70,8 @@ async function signedPayload(opts: {
     )
     .setTimeout(300)
     .build();
+  // Source-account credentials are authorized by the envelope signature.
+  if (opts.credentials === "sourceAccount" && opts.sign !== false) tx.sign(opts.payer);
   return { transaction: tx.toXDR() };
 }
 
@@ -156,4 +163,68 @@ test("unsigned or undecodable payloads are mismatches, never throws", async () =
     assert.equal(result.matches, false);
     assert.equal(result.terms, null);
   }
+});
+
+test("address_v2 credentials from the live x402 client verify, unsigned V2 still blocked", async () => {
+  // Regression, 24 Dec 2026: the real exact-scheme client signs with
+  // sorobanCredentialsAddressV2, whose JSON key is address_v2. Reading only
+  // the v1 `address` key made a valid signed payload look unsigned.
+  const payer = Keypair.random();
+  const seller = Keypair.random();
+  const preview = {
+    payTo: seller.publicKey(),
+    amountBaseUnits: "100000",
+    assetContract: XLM_CONTRACT,
+    from: payer.publicKey(),
+  };
+  const signed = await signedPayload({
+    payer,
+    payTo: seller.publicKey(),
+    amountBaseUnits: 100_000n,
+    credentials: "addressV2",
+  });
+  const terms = extractSignedTransfer(signed);
+  assert.equal(terms.credentialAddress, payer.publicKey());
+  assert.equal(terms.hasSignature, true);
+  assert.equal(verifySignedPaymentPayload(signed, preview).matches, true);
+
+  const unsigned = await signedPayload({
+    payer,
+    payTo: seller.publicKey(),
+    amountBaseUnits: 100_000n,
+    credentials: "addressV2",
+    sign: false,
+  });
+  const unsignedResult = verifySignedPaymentPayload(unsigned, preview);
+  assert.equal(unsignedResult.matches, false);
+  assert.ok(unsignedResult.mismatches.some((m) => m.message.includes("no signature")));
+});
+
+test("source_account credentials need the envelope signature of the sender", async () => {
+  const payer = Keypair.random();
+  const seller = Keypair.random();
+  const preview = {
+    payTo: seller.publicKey(),
+    amountBaseUnits: "100000",
+    assetContract: XLM_CONTRACT,
+    from: payer.publicKey(),
+  };
+  const signed = await signedPayload({
+    payer,
+    payTo: seller.publicKey(),
+    amountBaseUnits: 100_000n,
+    credentials: "sourceAccount",
+  });
+  assert.equal(extractSignedTransfer(signed).hasSignature, true);
+  assert.equal(verifySignedPaymentPayload(signed, preview).matches, true);
+
+  const unsigned = await signedPayload({
+    payer,
+    payTo: seller.publicKey(),
+    amountBaseUnits: 100_000n,
+    credentials: "sourceAccount",
+    sign: false,
+  });
+  assert.equal(extractSignedTransfer(unsigned).hasSignature, false);
+  assert.equal(verifySignedPaymentPayload(unsigned, preview).matches, false);
 });
