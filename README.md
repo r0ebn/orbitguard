@@ -81,7 +81,7 @@ CI (`.github/workflows/ci.yml`) runs `npm ci`, `npm test`,
 
 ```sh
 npm install
-npm test            # 45 tests: legitimate payments pass, attacks blocked
+npm test            # 47 tests: legitimate payments pass, attacks blocked
 npm run demo        # offline: one legitimate payment + four attacks + mismatch
 npm run demo:x402   # live Stellar testnet: paid API + guarded agent client
 npm run demo:attack # one-command attack suite + decision dashboard (dashboard.html)
@@ -121,13 +121,17 @@ faucet needed. To charge USDC instead, swap in the testnet USDC contract
 (`CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`) and set
 `allowedAssets: ["USDC"]`; the guard logic is identical.
 
-Verified run, 18 Dec 2026: legitimate payment settled in testnet tx
+Verified runs: 18 Dec 2026 legitimate payment settled in testnet tx
 `5eb71a1a6e45e7fcbb26f147c028f5a373c1bde83f6451e03b750fa9b5e6b26a`
-(ledger 6307032, seller +0.01 XLM exactly); inflated price blocked with
-`PRICE_ABOVE_QUOTE` + limit violations, payee swap blocked with
-`RECIPIENT_NOT_ALLOWED`, replay blocked with `REPLAY_NONCE` and rejected
-by the facilitator. Explorer:
-https://stellar.expert/explorer/testnet/tx/5eb71a1a6e45e7fcbb26f147c028f5a373c1bde83f6451e03b750fa9b5e6b26a
+(ledger 6307032, seller +0.01 XLM exactly). Re-run 24 Dec 2026 after the
+signed auth-entry gate was added: signed auth entry check MATCH, payment
+settled in tx
+`88392a4214684d1b345bae5f53af751023f4ccf94563c717c38039fcc2cc92c8`
+(ledger 6410388, Horizon successful, seller +0.0100000 XLM exactly);
+inflated price blocked with `PRICE_ABOVE_QUOTE` + limit violations, payee
+swap blocked with `RECIPIENT_NOT_ALLOWED`, replay blocked with
+`REPLAY_NONCE` and rejected by the facilitator. Explorer:
+https://stellar.expert/explorer/testnet/tx/88392a4214684d1b345bae5f53af751023f4ccf94563c717c38039fcc2cc92c8
 
 ## Decision dashboard, attack suite & judge playground
 
@@ -264,7 +268,7 @@ with zero escapes, interactive judge playground evaluated by the real
 guard server-side, hash-chained tamper-evident audit log, per-agent
 velocity cap, untrusted Bazaar listing scenario, signed Soroban
 authorization entry verification before the facilitator, CI, and
-[SECURITY.md](SECURITY.md) threat model. 45/45 tests green. Next: polish,
+[SECURITY.md](SECURITY.md) threat model. 47/47 tests green. Next: polish,
 then submission packaging at the author's word.
 
 ## License
