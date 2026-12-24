@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.png" alt="OrbitGuard logo" width="180"></p>
+
 # OrbitGuard
 
 **Preflight policy checks for untrusted x402 payment requirements on Stellar.**
