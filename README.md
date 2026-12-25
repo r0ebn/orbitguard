@@ -27,6 +27,12 @@ agentic payments stack (x402 exact scheme, facilitator verify/settle, fee
 sponsorship). Testnet-proven (`stellar:testnet`); no real funds required to
 run. Not mainnet-ready: the mainnet path is documented below, not claimed.
 
+## Who it is for
+
+Developers and operators of AI agents that pay per API call over x402 on
+Stellar, who need operator policy (allowlists, caps, quote checks) enforced
+before the agent signs, not just a per-payment maximum at signing time.
+
 ## What it checks
 
 Before signing (`authorize`), against the payment requirements:
@@ -72,7 +78,7 @@ Amounts are decimal strings parsed to BigInt minor units at Stellar's
 over-limit payment through. Blocked attempts never burn a nonce or budget,
 so a corrected retry can still succeed.
 
-## Quick start
+## How to run
 
 Requires Node.js 22+ (native TypeScript support). The policy core
 (`src/policy.ts`, `src/differential.ts`, `src/guard.ts`, `src/x402.ts`) has

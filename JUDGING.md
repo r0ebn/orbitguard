@@ -1,8 +1,9 @@
 # Judging criteria map — Stellar Hacks: Full Orbit
 
-Source: official DoraHacks hackathon page, verified 13 Dec 2026
-(see ../research/RESEARCH-PLAN.md). Weights: Working product 30,
-Innovation 25, Market fit 25, Code quality 20. Tie-break: Innovation.
+Source: official DoraHacks hackathon page and Official Rules
+(last updated 9 Dec 2026), re-verified 25 Dec 2026. Weights: Working
+product 30, Innovation 25, Market fit 25, Code quality 20.
+Tie-break: higher Working product score.
 Ecosystem positioning re-checked 21 Dec 2026 against official Stellar
 agentic-payments docs and OpenZeppelin smart account docs
 (see ../research/STELLAR-ECOSYSTEM-2026-12-21.md).

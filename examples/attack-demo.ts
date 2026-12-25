@@ -5,7 +5,8 @@
  *   npm run dashboard     # same, then serve the dashboard on http://127.0.0.1:4173
  *
  * Offline-safe: scenarios run against the local policy engine. The on-chain
- * receipt is the verified live testnet settlement from 18 Dec 2026; when
+ * receipt is the verified live testnet settlement from 24 Dec 2026 (after
+ * the signed auth-entry gate was added); when
  * Horizon is reachable the script re-verifies it live and says so, otherwise
  * it labels the receipt as recorded. Exits non-zero if any attack is allowed.
  */
@@ -21,19 +22,19 @@ import {
   type OnChainReceipt,
 } from "../src/index.ts";
 
-const RECEIPT_TX = "5eb71a1a6e45e7fcbb26f147c028f5a373c1bde83f6451e03b750fa9b5e6b26a";
-const RECEIPT_LEDGER = 6307032;
+const RECEIPT_TX = "88392a4214684d1b345bae5f53af751023f4ccf94563c717c38039fcc2cc92c8";
+const RECEIPT_LEDGER = 6410388;
 
 async function buildReceipt(): Promise<OnChainReceipt> {
   const horizonUrl = `https://horizon-testnet.stellar.org/transactions/${RECEIPT_TX}`;
   let verification =
-    "Recorded from the verified live testnet run on 18 Dec 2026 (seller +0.01 XLM exactly). Horizon was not reachable in this run, so it was not re-verified just now.";
+    "Recorded from the verified live testnet run on 24 Dec 2026 (signed auth entry MATCH, seller +0.0100000 XLM exactly). Horizon was not reachable in this run, so it was not re-verified just now.";
   try {
     const res = await fetch(horizonUrl, { signal: AbortSignal.timeout(6000) });
     if (res.ok) {
       const tx = (await res.json()) as { successful?: boolean; ledger?: number };
       if (tx.successful && tx.ledger === RECEIPT_LEDGER) {
-        verification = `Re-verified live against Horizon in this run: transaction successful in ledger ${tx.ledger}. Originally settled 18 Dec 2026 via the OpenZeppelin testnet facilitator.`;
+        verification = `Re-verified live against Horizon in this run: transaction successful in ledger ${tx.ledger}. Originally settled 24 Dec 2026 via the OpenZeppelin testnet facilitator, after the signed auth-entry gate check matched.`;
       }
     }
   } catch {
@@ -45,7 +46,7 @@ async function buildReceipt(): Promise<OnChainReceipt> {
     network: "stellar-testnet",
     amount: "0.01",
     asset: "XLM",
-    balanceEffect: "seller +0.01 XLM exactly",
+    balanceEffect: "seller +0.0100000 XLM exactly",
     explorerUrl: `https://stellar.expert/explorer/testnet/tx/${RECEIPT_TX}`,
     horizonUrl,
     verification,
