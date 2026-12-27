@@ -89,7 +89,7 @@ CI (`.github/workflows/ci.yml`) runs `npm ci`, `npm test`,
 
 ```sh
 npm install
-npm test            # 47 tests: legitimate payments pass, attacks blocked
+npm test            # 56 tests: legitimate payments pass, attacks blocked
 npm run demo        # offline: one legitimate payment + four attacks + mismatch
 npm run demo:x402   # live Stellar testnet: paid API + guarded agent client
 npm run demo:attack # one-command attack suite + decision dashboard (dashboard.html)
@@ -140,6 +140,14 @@ inflated price blocked with `PRICE_ABOVE_QUOTE` + limit violations, payee
 swap blocked with `RECIPIENT_NOT_ALLOWED`, replay blocked with
 `REPLAY_NONCE` and rejected by the facilitator. Explorer:
 https://stellar.expert/explorer/testnet/tx/88392a4214684d1b345bae5f53af751023f4ccf94563c717c38039fcc2cc92c8
+Re-run 27 Dec 2026 after cryptographic signature verification was added
+(Ed25519 over the authorization preimage, public-key binding, expiration
+ledger, explicit network passphrase): signed auth entry check MATCH,
+payment settled in tx
+`f9e7865242ad913536320635d260534682defe3204bb5d009473062fdbdb9910`
+(ledger 6462747, Horizon successful, seller +0.0100000 XLM exactly);
+inflated price, payee swap, and replay blocked as before. Explorer:
+https://stellar.expert/explorer/testnet/tx/f9e7865242ad913536320635d260534682defe3204bb5d009473062fdbdb9910
 
 ## Decision dashboard, attack suite & judge playground
 
@@ -204,7 +212,7 @@ Based on public Stellar and OpenZeppelin documentation as of 21 Dec 2026:
 | `payTo` allowlist vs listing/quote | No | Context rule scopes contract calls | Yes, incl. untrusted Bazaar listing check |
 | Price vs HTTP quote, resource domain | No (no HTTP context) | No (no HTTP context) | Yes |
 | Replay nonce, velocity cap | No | Ledger-window limits | Yes |
-| Signed auth entry vs preview diff | No | Enforced by authorization itself | Yes, before facilitator |
+| Signed auth entry vs preview diff + cryptographic signature verification | No | Enforced by authorization itself | Yes, before facilitator: Ed25519 over the authorization preimage, public-key binding, expiration and network checks |
 | Settled transfer vs preview audit | No | No | Yes, detection/audit |
 | Hash-chained decision log | No | On-chain events | Yes |
 
@@ -276,7 +284,7 @@ with zero escapes, interactive judge playground evaluated by the real
 guard server-side, hash-chained tamper-evident audit log, per-agent
 velocity cap, untrusted Bazaar listing scenario, signed Soroban
 authorization entry verification before the facilitator, CI, and
-[SECURITY.md](SECURITY.md) threat model. 47/47 tests green. Next: polish,
+[SECURITY.md](SECURITY.md) threat model. 56/56 tests green. Next: polish,
 then submission packaging at the author's word.
 
 ## License
