@@ -73,4 +73,5 @@ export {
   type SignedPreview,
   type SignedPayloadMismatch,
   type SignedPayloadVerification,
+  type SignedPayloadVerificationOptions,
 } from "./authentry.ts";
