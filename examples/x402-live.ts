@@ -24,7 +24,7 @@
  * keeps it in memory only. It is never printed or written to disk here.
  */
 import express from "express";
-import { Keypair } from "@stellar/stellar-sdk";
+import { Keypair, Networks } from "@stellar/stellar-sdk";
 import { x402Client } from "@x402/core/client";
 import {
   decodePaymentRequiredHeader,
@@ -216,14 +216,29 @@ async function main(): Promise<void> {
 
     const payload = await client.createPaymentPayload(paymentRequired);
     // Second gate: decode the Soroban authorization entry that was actually
-    // signed and diff its SEP-41 transfer against the authorized payment
-    // requirements before the payload reaches the facilitator.
-    const signedCheck = verifySignedPaymentPayload(payload, {
-      payTo: accept.payTo,
-      amountBaseUnits: accept.amount,
-      assetContract: accept.asset,
-      from: payer.publicKey(),
-    });
+    // signed, diff its SEP-41 transfer against the authorized payment
+    // requirements, and cryptographically verify the signature over the
+    // authorization preimage for this network, with expiry checked
+    // against the current ledger from Horizon, before the payload
+    // reaches the facilitator.
+    const horizonRoot = (await (await fetch(`${HORIZON}/`)).json()) as {
+      history_latest_ledger?: number;
+      core_latest_ledger?: number;
+    };
+    const currentLedger = horizonRoot.history_latest_ledger ?? horizonRoot.core_latest_ledger;
+    if (typeof currentLedger !== "number") {
+      throw new Error("horizon root carried no latest ledger for signature expiry check");
+    }
+    const signedCheck = verifySignedPaymentPayload(
+      payload,
+      {
+        payTo: accept.payTo,
+        amountBaseUnits: accept.amount,
+        assetContract: accept.asset,
+        from: payer.publicKey(),
+      },
+      { networkPassphrase: Networks.TESTNET, currentLedger },
+    );
     console.log(
       `  signed auth entry check: ${signedCheck.matches ? "MATCH" : "MISMATCH"} ` +
         `(payTo=${signedCheck.terms?.payTo ?? "?"} amount=${signedCheck.terms?.amount ?? "?"} ` +
