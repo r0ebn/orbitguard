@@ -18,6 +18,6 @@ agentic-payments docs and OpenZeppelin smart account docs
 No weighted criterion is left without a scored feature. Claims kept honest:
 testnet-proven only, no mainnet-ready claim, no MPP support claim,
 post-settlement mismatch is detection/audit rather than a block, and
-OrbitGuard complements rather than replaces OpenZeppelin smart account
+Signet402 complements rather than replaces OpenZeppelin smart account
 policies. Re-check this map against the built product before submission
 (target 27–28 Dec, doom's word).

@@ -1,6 +1,6 @@
-# OrbitGuard threat model
+# Signet402 threat model
 
-OrbitGuard is a client-side policy firewall for an AI agent that pays APIs
+Signet402 is a client-side policy firewall for an AI agent that pays APIs
 over x402 on Stellar. It decides, before the agent signs, whether a payment
 request matches the owner's declarative policy, and afterwards whether the
 settled terms match the previewed terms.
@@ -37,7 +37,7 @@ still succeed; only allowed payments consume nonce, budget, and velocity.
 ## Out of scope / honest limits
 
 - **Compromised agent signing key.** If the attacker holds the key, they do
-  not need the agent. OrbitGuard is a policy layer, not key custody.
+  not need the agent. Signet402 is a policy layer, not key custody.
 - **Misconfigured policy.** An allowlist that includes the attacker, or
   limits set above the owner's real intent, will faithfully allow bad
   payments. Empty allowlists deny everything (fail closed).

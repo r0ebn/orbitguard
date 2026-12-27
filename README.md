@@ -1,10 +1,10 @@
-<p align="center"><img src="docs/logo.png" alt="OrbitGuard logo" width="180"></p>
+<p align="center"><img src="docs/logo.png" alt="Signet402 logo" width="180"></p>
 
-# OrbitGuard
+# Signet402
 
 **Preflight policy checks for untrusted x402 payment requirements on Stellar.**
 
-OrbitGuard checks untrusted x402 payment requirements before an agent signs
+Signet402 checks untrusted x402 payment requirements before an agent signs
 the Soroban authorization entry, enforcing operator policy beyond the
 built-in per-payment cap, then diffs the settled SEP-41 transfer against the
 previewed terms. Agents that pay per API call are one swapped `payTo`,
@@ -13,9 +13,9 @@ official Stellar x402 guide itself warns that Bazaar discovery listings are
 seller-supplied and must be treated as untrusted data, and its built-in
 protection, `spendControls`, is a per-payment maximum enforced at signing.
 A listing that swaps `payTo` while staying under that cap passes
-`spendControls`; OrbitGuard blocks it.
+`spendControls`; Signet402 blocks it.
 
-OrbitGuard complements OpenZeppelin smart account policies (context rules,
+Signet402 complements OpenZeppelin smart account policies (context rules,
 signers, policies such as `spending_limit`), which enforce limits on chain,
 by validating the HTTP context those policies cannot see: the quote, the
 resource domain, and the discovery listing. It does not replace them, and it
@@ -113,7 +113,7 @@ Throwaway accounts only, no real funds, nothing to configure:
    `FACILITATOR_API_KEY` or is generated free from the testnet endpoint and
    kept in memory only.
 3. The agent client decodes each `402 PAYMENT-REQUIRED` challenge and runs
-   OrbitGuard **before signing**. Blocked payments are never signed or sent.
+   Signet402 **before signing**. Blocked payments are never signed or sent.
    After signing, it decodes the Soroban authorization entry in the payload
    and diffs the signed SEP-41 transfer against the payment requirements
    before sending anything to the facilitator.
@@ -167,7 +167,7 @@ gate.
 `npm run dashboard` serves the same page at http://127.0.0.1:4173 with an
 interactive judge playground: paste your own payment request JSON, edit any
 field, or pick an attack preset (including the untrusted Bazaar listing,
-replay, and velocity burst). Verdicts come from the real OrbitGuard running
+replay, and velocity burst). Verdicts come from the real Signet402 running
 server-side via `POST /api/evaluate`, never from duplicated browser logic,
 and each evaluation starts from fresh guard state (replay and velocity
 presets seed their history first). Adding a `settlement` object beside
@@ -175,7 +175,7 @@ presets seed their history first). Adding a `settlement` object beside
 static `dashboard.html` keeps the playground section visible but disabled
 and says why, rather than faking evaluation in the browser.
 
-![OrbitGuard decision dashboard: 1 allowed, 8 blocked with reasons, on-chain receipt](docs/dashboard.png)
+![Signet402 decision dashboard: 1 allowed, 8 blocked with reasons, on-chain receipt](docs/dashboard.png)
 
 ## Fuzz evidence
 
@@ -201,11 +201,11 @@ zero false blocks. The same 10,000-request run is part of `npm test`.
 These are generated mutations against the policy oracle, not live traffic;
 the live evidence is the testnet settlement above.
 
-## How OrbitGuard sits next to the built-in controls
+## How Signet402 sits next to the built-in controls
 
 Based on public Stellar and OpenZeppelin documentation as of 21 Dec 2026:
 
-| Capability | x402 client `spendControls` | OpenZeppelin smart account policy | OrbitGuard |
+| Capability | x402 client `spendControls` | OpenZeppelin smart account policy | Signet402 |
 |---|---|---|---|
 | Per-payment amount cap | Yes, at signing | Yes, `spending_limit` per ledger window | Yes |
 | Daily / per-agent caps | No | Per-period on chain | Yes, off chain |
@@ -217,7 +217,7 @@ Based on public Stellar and OpenZeppelin documentation as of 21 Dec 2026:
 | Hash-chained decision log | No | On-chain events | Yes |
 
 The layers are complementary: smart account context rules enforce limits
-inside on-chain authorization; OrbitGuard validates the untrusted HTTP
+inside on-chain authorization; Signet402 validates the untrusted HTTP
 context before signing and audits afterwards.
 
 ## Roadmap (not claimed as supported)
@@ -226,7 +226,7 @@ context before signing and audits afterwards.
   intents) is not supported or tested here. A charge-intent adapter maps
   naturally onto the same policy model; session commitments need their own
   guard design. Both are roadmap, not features.
-- **Context rule export**: exporting an OrbitGuard policy as an
+- **Context rule export**: exporting an Signet402 policy as an
   OpenZeppelin context rule specification (allowed token, spending limit
   per ledger window, validity) with the off-chain-only parts (quote,
   domain, listing) marked as such.
@@ -238,9 +238,9 @@ context before signing and audits afterwards.
 ## Usage
 
 ```ts
-import { OrbitGuard } from "./src/index.ts";
+import { Signet402 } from "./src/index.ts"; // OrbitGuard remains as a backward compatible alias
 
-const guard = new OrbitGuard({
+const guard = new Signet402({
   allowedRecipients: ["G...seller account..."],
   allowedDomains: ["api.example.com"],
   allowedAssets: ["USDC"],
