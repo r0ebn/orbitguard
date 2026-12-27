@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  OrbitGuard,
+  Signet402,
   baseUnitsToDecimal,
   paymentRequestFromAccept,
   previewTermsFromAccept,
@@ -43,7 +43,7 @@ test("base units convert exactly at Stellar precision", () => {
 });
 
 test("legitimate x402 accept passes the guard", () => {
-  const guard = new OrbitGuard(policy, NOW);
+  const guard = new Signet402(policy, NOW);
   const req = paymentRequestFromAccept(accept, {
     agentId: "agent",
     resource: "http://localhost:4021/data/price",
@@ -58,7 +58,7 @@ test("legitimate x402 accept passes the guard", () => {
 });
 
 test("swapped payTo in the 402 challenge is blocked before signing", () => {
-  const guard = new OrbitGuard(policy, NOW);
+  const guard = new Signet402(policy, NOW);
   const req = paymentRequestFromAccept(
     { ...accept, payTo: "GATTACKERAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" },
     { agentId: "agent", resource: "http://localhost/data", nonce: "n2", nowSeconds: NOW },
@@ -69,7 +69,7 @@ test("swapped payTo in the 402 challenge is blocked before signing", () => {
 });
 
 test("inflated amount above quote and per-transaction limit is blocked", () => {
-  const guard = new OrbitGuard(policy, NOW);
+  const guard = new Signet402(policy, NOW);
   const req = paymentRequestFromAccept(
     { ...accept, amount: "50000000" }, // 5.00 vs 0.01 quoted
     {
@@ -86,7 +86,7 @@ test("inflated amount above quote and per-transaction limit is blocked", () => {
 });
 
 test("unknown token contract is blocked by default", () => {
-  const guard = new OrbitGuard(policy, NOW);
+  const guard = new Signet402(policy, NOW);
   const req = paymentRequestFromAccept(
     { ...accept, asset: "CUNKNOWNTOKENCONTRACTAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" },
     { agentId: "agent", resource: "http://localhost/data", nonce: "n4", nowSeconds: NOW },
