@@ -1,12 +1,12 @@
 /**
- * OrbitGuard one-command attack demo + decision dashboard.
+ * Signet402 one-command attack demo + decision dashboard.
  *
  *   npm run demo:attack   # run scenarios, write dashboard.html/.svg, print verdicts
  *   npm run dashboard     # same, then serve the dashboard on http://127.0.0.1:4173
  *
  * Offline-safe: scenarios run against the local policy engine. The on-chain
- * receipt is the verified live testnet settlement from 24 Dec 2026 (after
- * the signed auth-entry gate was added); when
+ * receipt is the verified live testnet settlement from 27 Dec 2026 (after
+ * cryptographic auth-entry verification was added); when
  * Horizon is reachable the script re-verifies it live and says so, otherwise
  * it labels the receipt as recorded. Exits non-zero if any attack is allowed.
  */
@@ -22,19 +22,19 @@ import {
   type OnChainReceipt,
 } from "../src/index.ts";
 
-const RECEIPT_TX = "88392a4214684d1b345bae5f53af751023f4ccf94563c717c38039fcc2cc92c8";
-const RECEIPT_LEDGER = 6410388;
+const RECEIPT_TX = "f9e7865242ad913536320635d260534682defe3204bb5d009473062fdbdb9910";
+const RECEIPT_LEDGER = 6462747;
 
 async function buildReceipt(): Promise<OnChainReceipt> {
   const horizonUrl = `https://horizon-testnet.stellar.org/transactions/${RECEIPT_TX}`;
   let verification =
-    "Recorded from the verified live testnet run on 24 Dec 2026 (signed auth entry MATCH, seller +0.0100000 XLM exactly). Horizon was not reachable in this run, so it was not re-verified just now.";
+    "Recorded from the verified live testnet run on 27 Dec 2026 (cryptographic signed auth entry MATCH, seller +0.0100000 XLM exactly). Horizon was not reachable in this run, so it was not re-verified just now.";
   try {
     const res = await fetch(horizonUrl, { signal: AbortSignal.timeout(6000) });
     if (res.ok) {
       const tx = (await res.json()) as { successful?: boolean; ledger?: number };
       if (tx.successful && tx.ledger === RECEIPT_LEDGER) {
-        verification = `Re-verified live against Horizon in this run: transaction successful in ledger ${tx.ledger}. Originally settled 24 Dec 2026 via the OpenZeppelin testnet facilitator, after the signed auth-entry gate check matched.`;
+        verification = `Re-verified live against Horizon in this run: transaction successful in ledger ${tx.ledger}. Originally settled 27 Dec 2026 via the OpenZeppelin testnet facilitator, after the cryptographic signed auth-entry verification matched.`;
       }
     }
   } catch {
@@ -108,6 +108,6 @@ if (process.argv.includes("--serve")) {
   const port = Number(process.env.PORT ?? 4173);
   createDashboardServer(data).listen(port, "127.0.0.1", () => {
     console.log(`Dashboard + judge playground at http://127.0.0.1:${port}  (Ctrl+C to stop)`);
-    console.log("Playground evaluates with the real OrbitGuard server-side (POST /api/evaluate).");
+    console.log("Playground evaluates with the real Signet402 server-side (POST /api/evaluate).");
   });
 }

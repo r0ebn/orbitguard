@@ -1,5 +1,5 @@
 /**
- * OrbitGuard live x402 demo on Stellar testnet.
+ * Signet402 live x402 demo on Stellar testnet.
  *
  * Run: npm run demo:x402
  *
@@ -10,7 +10,7 @@
  *        /data/price     0.01 XLM to the seller      -> guard ALLOWs, settles
  *        /data/expensive 5.00 XLM to the seller      -> guard BLOCKs (quote+limit)
  *        /data/swapped   0.01 XLM to an attacker     -> guard BLOCKs (payee swap)
- *   3. The agent client decodes each 402 challenge and runs OrbitGuard
+ *   3. The agent client decodes each 402 challenge and runs Signet402
  *      BEFORE signing anything. Blocked payments are never signed or sent.
  *      After signing, the Soroban authorization entry inside the payload is
  *      decoded and its SEP-41 transfer diffed against the previewed payment
@@ -37,7 +37,7 @@ import { createEd25519Signer } from "@x402/stellar";
 import { ExactStellarScheme as ClientScheme } from "@x402/stellar/exact/client";
 import { ExactStellarScheme as ServerScheme } from "@x402/stellar/exact/server";
 import {
-  OrbitGuard,
+  Signet402,
   paymentRequestFromAccept,
   verifySignedPaymentPayload,
   previewTermsFromAccept,
@@ -120,7 +120,7 @@ async function main(): Promise<void> {
               maxTimeoutSeconds: 120,
             },
           ],
-          description: "OrbitGuard demo price data (0.01 XLM)",
+          description: "Signet402 demo price data (0.01 XLM)",
         },
         "GET /data/expensive": {
           accepts: [
@@ -172,7 +172,7 @@ async function main(): Promise<void> {
     maxQuoteDeviationBps: 0,
     maxValiditySeconds: 600,
   };
-  const guard = new OrbitGuard(policy);
+  const guard = new Signet402(policy);
   const signer = createEd25519Signer(payer.secret(), NETWORK);
   // The x402 client's own spend controls only allow default assets (USDC);
   // opt the XLM contract in explicitly with the same 1 XLM cap as the guard.
