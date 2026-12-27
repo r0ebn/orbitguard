@@ -13,7 +13,13 @@
  * decode the transaction envelope XDR in the x402 `exact` scheme payload
  * (`payload.transaction`). The policy core stays dependency-free.
  */
-import { xdr } from "@stellar/stellar-sdk";
+import {
+  Keypair,
+  TransactionBuilder,
+  buildAuthorizationEntryPreimage,
+  hash,
+  xdr,
+} from "@stellar/stellar-sdk";
 import { formatAmount } from "./policy.ts";
 
 export interface SignedTransferTerms {
@@ -45,8 +51,32 @@ export interface SignedPreview {
   from?: string;
 }
 
+export interface SignedPayloadVerificationOptions {
+  /**
+   * Network passphrase the signature must be bound to. Explicit and
+   * required: the passphrase enters the authorization preimage through
+   * the network id, so a testnet signature must never verify as mainnet
+   * (or the reverse) by silently defaulting.
+   */
+  networkPassphrase: string;
+  /**
+   * Current ledger sequence (from Horizon/RPC/facilitator), compared
+   * against the entry's signatureExpirationLedger. Explicit and
+   * required so expiry is checked against a ledger the caller vouches
+   * for, never assumed.
+   */
+  currentLedger: number;
+}
+
 export interface SignedPayloadMismatch {
-  field: "payTo" | "amount" | "assetContract" | "from" | "structure";
+  field:
+    | "payTo"
+    | "amount"
+    | "assetContract"
+    | "from"
+    | "structure"
+    | "signature"
+    | "expiration";
   preview: string;
   signed: string;
   message: string;
@@ -178,14 +208,226 @@ export function extractSignedTransfer(payload: unknown): SignedTransferTerms {
   };
 }
 
+function payloadTransactionXdr(payload: unknown): string | null {
+  if (typeof payload === "string") return payload;
+  const outer = rec(payload);
+  const inner = rec(outer?.payload) ?? outer;
+  return str(inner?.transaction);
+}
+
+/** The single Soroban authorization entry object inside the payload. */
+function authEntryObject(payload: unknown): unknown {
+  const xdrBase64 = payloadTransactionXdr(payload);
+  if (!xdrBase64) return null;
+  const envelope = xdr.TransactionEnvelope.fromXDR(xdrBase64, "base64") as unknown as Rec;
+  const feeBump = rec(envelope.feeBump);
+  const txBody =
+    rec(rec(envelope.v1)?.tx) ??
+    rec(rec(rec(feeBump?.tx)?.v1)?.tx) ??
+    rec(rec(envelope.tx)?.tx);
+  const operations = txBody?.operations;
+  if (!Array.isArray(operations) || operations.length !== 1) return null;
+  const body = rec(rec(operations[0])?.body);
+  const invoke = rec(body?.invokeHostFunctionOp) ?? rec(body?.invokeHostFunction);
+  const auth = invoke?.auth;
+  return Array.isArray(auth) && auth.length === 1 ? auth[0] : null;
+}
+
+interface SignatureMapEntry {
+  publicKeyHex: string;
+  signatureHex: string;
+}
+
 /**
- * Diff the signed auth entry against the previewed payment requirements.
- * Never throws: an undecodable or structurally wrong payload is a
- * mismatch, so callers can gate sending on `matches` alone.
+ * Read the {public_key, signature} map entries from an address
+ * credential's signature ScVal. Returns [] for void (unsigned) and
+ * null for any other shape: unknown shapes are rejected, never guessed.
+ */
+function signatureMapEntries(signature: unknown): SignatureMapEntry[] | null {
+  const json: unknown = JSON.parse(JSON.stringify(signature ?? null));
+  if (!json || json === "void" || rec(json)?.void !== undefined) return [];
+  const vec = rec(json)?.vec;
+  if (!Array.isArray(vec)) return null;
+  const out: SignatureMapEntry[] = [];
+  for (const item of vec) {
+    const map = rec(item)?.map;
+    if (!Array.isArray(map)) return null;
+    let publicKey: string | null = null;
+    let sig: string | null = null;
+    for (const entry of map) {
+      const key = str(rec(rec(entry)?.key)?.symbol);
+      const val = str(rec(rec(entry)?.val)?.bytes);
+      if (key === "public_key") publicKey = val;
+      if (key === "signature") sig = val;
+    }
+    if (publicKey === null || sig === null) return null;
+    out.push({ publicKeyHex: publicKey, signatureHex: sig });
+  }
+  return out;
+}
+
+type AddMismatch = (
+  field: SignedPayloadMismatch["field"],
+  preview: string,
+  signed: string,
+  message: string,
+) => void;
+
+/**
+ * Cryptographic gate (session 072): presence of a signature is not
+ * validity. Rebuild the authorization preimage for the explicit
+ * network passphrase, hash it, and verify every signature map entry
+ * with the credential account's Ed25519 key; the map's public_key must
+ * be that same credential address, and the expiration ledger must not
+ * have passed. Fails closed with structured mismatches, never throws.
+ */
+function verifyCryptographicSignature(
+  payload: unknown,
+  terms: SignedTransferTerms,
+  options: SignedPayloadVerificationOptions,
+  add: AddMismatch,
+): void {
+  let entry: Rec | null;
+  try {
+    entry = rec(authEntryObject(payload));
+  } catch {
+    entry = null;
+  }
+  if (!entry) {
+    add("structure", "one Soroban authorization entry", "undecodable entry", "auth entry object could not be decoded for signature verification");
+    return;
+  }
+  const credentials = rec(entry.credentials);
+
+  // Source-account credentials are authorized by the envelope signature
+  // of the transaction source account: verify that signature over the
+  // transaction hash with the sender's key instead of trusting presence.
+  if (!credentials || credentials.address === undefined && credentials.addressV2 === undefined && credentials.addressWithDelegates === undefined) {
+    const xdrBase64 = payloadTransactionXdr(payload);
+    let verified = false;
+    try {
+      const parsed = TransactionBuilder.fromXDR(xdrBase64 ?? "", options.networkPassphrase) as unknown as Rec;
+      const innerTx = rec(parsed.innerTransaction) ?? parsed;
+      const txHash = (innerTx.hash as () => Buffer).call(innerTx);
+      const signatures = Array.isArray(innerTx.signatures) ? innerTx.signatures : [];
+      const senderKey = Keypair.fromPublicKey(terms.from);
+      verified = signatures.some((s) => {
+        const sig = rec(s)?.signature;
+        const bytes = Buffer.isBuffer(sig)
+          ? sig
+          : rec(sig)?.value instanceof Uint8Array
+            ? Buffer.from(rec(sig)?.value as Uint8Array)
+            : null;
+        try {
+          return bytes !== null && senderKey.verify(txHash, bytes);
+        } catch {
+          return false;
+        }
+      });
+    } catch {
+      verified = false;
+    }
+    if (!verified) {
+      add("signature", "envelope signature by the transfer sender", "no valid envelope signature", "source_account payload carries no envelope signature that verifies for the sender on this network");
+    }
+    return;
+  }
+
+  const delegates = rec(credentials.addressWithDelegates);
+  if (delegates && Array.isArray(delegates.delegates) && delegates.delegates.length > 0) {
+    add("structure", "address credentials without delegates", "address_with_delegates", "delegate credential signatures are not cryptographically verified; refusing to guess");
+    return;
+  }
+  const inner =
+    rec(credentials.address) ??
+    rec(credentials.addressV2) ??
+    rec(delegates?.addressCredentials);
+  if (!inner) {
+    add("structure", "address credentials", "unknown credentials", "auth entry credentials shape is not recognized");
+    return;
+  }
+
+  const credentialAddress = terms.credentialAddress;
+  let credentialKey: Keypair;
+  try {
+    credentialKey = Keypair.fromPublicKey(credentialAddress ?? "");
+  } catch {
+    add("signature", "Ed25519 credential account", credentialAddress ?? "none", "credential address is not an Ed25519 account; signature cannot be verified");
+    return;
+  }
+
+  const expiration = terms.signatureExpirationLedger;
+  if (expiration === null) {
+    add("expiration", "signature expiration ledger", "missing", "auth entry carries no signature expiration ledger");
+    return;
+  }
+  if (expiration < options.currentLedger) {
+    add(
+      "expiration",
+      `expiration ledger >= ${options.currentLedger}`,
+      `expiration ledger ${expiration}`,
+      `signature expired: expiration ledger ${expiration} is before current ledger ${options.currentLedger}`,
+    );
+  }
+
+  const entries = signatureMapEntries(inner.signature);
+  if (entries === null) {
+    add("signature", "vec of {public_key, signature} maps", "unknown signature shape", "auth entry signature is not a vec of {public_key, signature} maps");
+    return;
+  }
+  if (entries.length === 0) return; // unsigned already reported by hasSignature check
+
+  let preimageHash: Buffer;
+  try {
+    const preimage = buildAuthorizationEntryPreimage(
+      entry as never,
+      expiration,
+      options.networkPassphrase,
+    );
+    preimageHash = hash(preimage.toXDR());
+  } catch (err) {
+    add("signature", "buildable authorization preimage", "preimage build failed", `authorization preimage could not be built: ${(err as Error).message}`);
+    return;
+  }
+
+  const credentialRaw = credentialKey.rawPublicKey();
+  entries.forEach((e, i) => {
+    const publicKey = Buffer.from(e.publicKeyHex, "hex");
+    const signature = Buffer.from(e.signatureHex, "hex");
+    if (publicKey.length !== 32) {
+      add("signature", "32-byte public_key", `${publicKey.length}-byte public_key`, `signature entry ${i} public_key is ${publicKey.length} bytes, not 32`);
+    } else if (!publicKey.equals(credentialRaw)) {
+      add("signature", credentialAddress ?? "", "different public_key", `signature entry ${i} public_key is not the credential address`);
+    }
+    if (signature.length !== 64) {
+      add("signature", "64-byte Ed25519 signature", `${signature.length}-byte signature`, `signature entry ${i} is ${signature.length} bytes, not 64`);
+      return;
+    }
+    let ok = false;
+    try {
+      ok = credentialKey.verify(preimageHash, signature);
+    } catch {
+      ok = false;
+    }
+    if (!ok) {
+      add("signature", "valid Ed25519 signature over the authorization preimage", "invalid signature", `signature entry ${i} does not verify over the authorization preimage for this network`);
+    }
+  });
+}
+
+/**
+ * Diff the signed auth entry against the previewed payment requirements
+ * and cryptographically verify its signature. The network passphrase
+ * and current ledger are explicit required options: without them the
+ * signature cannot be bound to a network or checked for expiry, so the
+ * payload fails closed. Never throws: an undecodable or structurally
+ * wrong payload is a mismatch, so callers can gate sending on
+ * `matches` alone.
  */
 export function verifySignedPaymentPayload(
   payload: unknown,
   preview: SignedPreview,
+  options: SignedPayloadVerificationOptions,
 ): SignedPayloadVerification {
   let terms: SignedTransferTerms;
   try {
@@ -238,6 +480,22 @@ export function verifySignedPaymentPayload(
       `${terms.subInvocations} sub-invocation(s)`,
       "auth entry authorizes extra contract calls beyond the transfer",
     );
+  }
+  if (
+    !options ||
+    typeof options.networkPassphrase !== "string" ||
+    options.networkPassphrase.length === 0 ||
+    typeof options.currentLedger !== "number" ||
+    !Number.isFinite(options.currentLedger)
+  ) {
+    add(
+      "structure",
+      "explicit networkPassphrase and currentLedger",
+      "missing verification options",
+      "signature verification requires an explicit network passphrase and current ledger; refusing to default",
+    );
+  } else {
+    verifyCryptographicSignature(payload, terms, options, add);
   }
   return { matches: mismatches.length === 0, mismatches, terms };
 }
