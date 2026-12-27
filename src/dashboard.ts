@@ -1,5 +1,5 @@
 /**
- * OrbitGuard decision dashboard renderer.
+ * Signet402 decision dashboard renderer.
  *
  * Pure, dependency-free rendering of guard decisions into a self-contained
  * HTML page (inline CSS, no external assets, works offline and from file://)
@@ -169,7 +169,7 @@ const PLAYGROUND_JS = `
           return "<li><span class=\"code\">MISMATCH_"+esc(m.field.toUpperCase())+"</span>"+esc(m.message)+"</li>";}).join("")+"</ul>"):"");
     }
     show("<span class=\"verdict "+cls+"\">"+verdict+"</span>"+reasons+diff
-      +"<p class=\"meta\">Evaluated by the real OrbitGuard on the server. Audit chain: "
+      +"<p class=\"meta\">Evaluated by the real Signet402 on the server. Audit chain: "
       +data.audit.entries+" entries, verify="+(data.audit.valid?"valid":"INVALID")
       +", head "+esc(data.audit.head.slice(0,16))+"\u2026 Fresh guard state per evaluation.</p>");
   }
@@ -236,7 +236,7 @@ function receiptHtml(receipt: OnChainReceipt): string {
 export interface DashboardRenderOptions {
   /**
    * True when served by `npm run dashboard`: the judge playground posts to
-   * /api/evaluate and the real OrbitGuard decides server-side. The static
+   * /api/evaluate and the real Signet402 decides server-side. The static
    * file keeps the section visible but disabled, and says so honestly.
    */
   playground?: boolean;
@@ -246,7 +246,7 @@ function playgroundHtml(enabled: boolean): string {
   const disabled = enabled ? "" : " disabled";
   const note = enabled
     ? "Paste your own payment request JSON, edit any field, or pick an attack preset. " +
-      "The verdict comes from the real OrbitGuard running on this server, never from " +
+      "The verdict comes from the real Signet402 running on this server, never from " +
       "duplicated browser logic. Each evaluation starts from fresh guard state " +
       "(replay and velocity presets seed their own history first). " +
       "Add a \"settlement\" object beside \"request\" to also run the " +
@@ -260,7 +260,7 @@ function playgroundHtml(enabled: boolean): string {
 <textarea id="pg-json" spellcheck="false" aria-label="Payment request JSON"${disabled}>${
     enabled ? "" : "Run npm run dashboard to enable the playground."
   }</textarea>
-<button class="evaluate" id="pg-evaluate" type="button"${disabled}>Evaluate with OrbitGuard</button>
+<button class="evaluate" id="pg-evaluate" type="button"${disabled}>Evaluate with Signet402</button>
 <div class="pg-result" id="pg-result" aria-live="polite"></div></section>`;
 }
 
@@ -275,11 +275,11 @@ export function renderDashboardHtml(
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>OrbitGuard — decision dashboard</title><style>${CSS}</style></head>
+<title>Signet402 — decision dashboard</title><style>${CSS}</style></head>
 <body><main class="wrap">
-<p class="eyebrow">OrbitGuard · Stellar x402 policy firewall</p>
+<p class="eyebrow">Signet402 · Stellar x402 policy firewall</p>
 <h1>Every agent payment,<br>allowed or blocked with a reason.</h1>
-<p class="sub">OrbitGuard checks each x402 payment request against a declarative policy
+<p class="sub">Signet402 checks each x402 payment request against a declarative policy
 before the agent signs, then diffs the settled transaction against the previewed terms.
 Generated ${escapeHtml(data.generatedAt)} from a live guard run — no mocked verdicts.</p>
 <section class="stats">
@@ -337,7 +337,7 @@ export function renderDashboardSvg(data: DashboardData): string {
     : "";
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="DejaVu Sans, sans-serif">
 <rect width="${width}" height="${height}" fill="#070d1a"/>
-<text x="48" y="58" font-size="15" letter-spacing="3" fill="#6ea8ff" font-weight="700">ORBITGUARD · STELLAR x402 POLICY FIREWALL</text>
+<text x="48" y="58" font-size="15" letter-spacing="3" fill="#6ea8ff" font-weight="700">SIGNET402 · STELLAR x402 POLICY FIREWALL</text>
 <text x="48" y="108" font-size="40" font-weight="800" fill="#e8eef9">Allowed or blocked — always with a reason.</text>
 <text x="48" y="150" font-size="19" fill="#93a4c3">${s.total} decisions · ${s.allowed} allowed · ${s.blocked} blocked before signing · generated ${escapeHtml(data.generatedAt)}</text>
 ${rows}

@@ -1,5 +1,5 @@
 /**
- * Deterministic mutation fuzzing for OrbitGuard.
+ * Deterministic mutation fuzzing for Signet402.
  *
  * A seeded PRNG (mulberry32) generates legitimate payment requests and
  * mutated attacks across every policy surface — recipient, price vs quote,
@@ -9,7 +9,7 @@
  * (or flagged as settlement mismatch). Same seed, same run, every time,
  * so a failure is reproducible and CI can gate on zero escapes.
  */
-import { OrbitGuard } from "./guard.ts";
+import { Signet402 } from "./guard.ts";
 import { diffSettlement, type PaymentTerms } from "./differential.ts";
 import type { PaymentRequest, Policy } from "./policy.ts";
 
@@ -176,7 +176,7 @@ export function runFuzz(
       continue;
     }
 
-    const guard = new OrbitGuard(policy, NOW);
+    const guard = new Signet402(policy, NOW);
     const request = { ...base };
     switch (category) {
       case "legitimate":

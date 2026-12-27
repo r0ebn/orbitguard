@@ -16,6 +16,7 @@ export {
   type Mismatch,
 } from "./differential.ts";
 export {
+  Signet402,
   OrbitGuard,
   verifyAuditLog,
   AUDIT_GENESIS_HASH,

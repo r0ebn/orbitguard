@@ -1,5 +1,5 @@
 /**
- * OrbitGuard: stateful firewall in front of an agent's x402 payments.
+ * Signet402: stateful firewall in front of an agent's x402 payments.
  *
  * authorize() runs the policy engine and, only when allowed, records the
  * nonce and spend so replay and daily-limit checks see it. Blocked attempts
@@ -69,7 +69,7 @@ export function verifyAuditLog(entries: readonly AuditEntry[]): AuditVerificatio
   return { valid: true, checked: entries.length, firstInvalidSeq: null };
 }
 
-export class OrbitGuard {
+export class Signet402 {
   readonly #policy: Policy;
   #state: GuardState = {
     spentTodayMinor: 0n,
@@ -168,6 +168,9 @@ export class OrbitGuard {
     };
   }
 }
+
+/** Backward compatible alias for the pre rename name. */
+export const OrbitGuard = Signet402;
 
 function dayKeyOf(nowSeconds: number): string {
   return new Date(nowSeconds * 1000).toISOString().slice(0, 10);

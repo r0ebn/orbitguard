@@ -3,13 +3,13 @@
  *
  * Serves the decision dashboard plus a small JSON API so a judge can paste
  * their own payment request (or pick an attack preset) and get a verdict
- * from the real OrbitGuard running server-side — no duplicated policy logic
+ * from the real Signet402 running server-side — no duplicated policy logic
  * in the browser that could drift from the library. Each evaluation starts
  * from fresh guard state; replay and velocity presets seed their history
  * through the same guard first. Localhost demo tool, testnet policy only.
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { OrbitGuard } from "./guard.ts";
+import { Signet402 } from "./guard.ts";
 import { renderDashboardHtml, type DashboardData } from "./dashboard.ts";
 import { demoPolicy, DEMO_SELLER } from "./scenarios.ts";
 import type { PaymentRequest } from "./policy.ts";
@@ -152,7 +152,7 @@ function parseSettlement(raw: unknown): { settlement?: PaymentTerms; errors: str
 }
 
 /**
- * Evaluate one playground payload with a fresh OrbitGuard under the demo
+ * Evaluate one playground payload with a fresh Signet402 under the demo
  * policy. Throws Error with a judge-readable message on malformed input.
  */
 export function evaluatePlayground(
@@ -161,7 +161,7 @@ export function evaluatePlayground(
 ): PlaygroundResult {
   if (!isRecord(body)) throw new Error("body must be a JSON object");
   const policy = demoPolicy();
-  const guard = new OrbitGuard(policy, nowSeconds);
+  const guard = new Signet402(policy, nowSeconds);
 
   let request: PaymentRequest;
   let settlement: PaymentTerms | undefined;

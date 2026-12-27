@@ -4,11 +4,11 @@
  * Runs a legitimate x402 payment plus the attacks an agent-payment firewall
  * must stop — payee swap, price inflation after quote, over-limit charge,
  * replay, lookalike domain, expired request, and a settlement that charges
- * more than the preview — through a real OrbitGuard instance. Each record
+ * more than the preview — through a real Signet402 instance. Each record
  * carries its expected verdict so demos and tests fail loudly if any attack
  * ever slips through.
  */
-import { OrbitGuard } from "./guard.ts";
+import { Signet402 } from "./guard.ts";
 import type { Policy, PaymentRequest } from "./policy.ts";
 import type { DecisionRecord } from "./dashboard.ts";
 
@@ -44,7 +44,7 @@ export function demoPolicy(): Policy {
 
 export function runAttackScenarios(nowSeconds: number): AttackSuite {
   const policy = demoPolicy();
-  const guard = new OrbitGuard(policy, nowSeconds);
+  const guard = new Signet402(policy, nowSeconds);
   const base: PaymentRequest = {
     agentId: "research-agent",
     recipient: DEMO_SELLER,
