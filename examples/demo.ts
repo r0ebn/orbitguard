@@ -1,8 +1,8 @@
 /**
- * OrbitGuard demo: one legitimate x402 payment and four attacks.
+ * Signet402 demo: one legitimate x402 payment and four attacks.
  * Run: npm run demo
  */
-import { OrbitGuard, type Policy, type PaymentRequest } from "../src/index.ts";
+import { Signet402, type Policy, type PaymentRequest } from "../src/index.ts";
 
 const NOW = Math.floor(Date.now() / 1000);
 const SELLER = "GSELLERAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
@@ -19,7 +19,7 @@ const policy: Policy = {
   maxValiditySeconds: 600,
 };
 
-const guard = new OrbitGuard(policy, NOW);
+const guard = new Signet402(policy, NOW);
 const base: PaymentRequest = {
   agentId: "research-agent",
   recipient: SELLER,

@@ -23,7 +23,7 @@ const count = argValue("--count", DEFAULT_FUZZ_COUNT);
 const seed = argValue("--seed", DEFAULT_FUZZ_SEED);
 const report = runFuzz(count, seed);
 
-console.log(`OrbitGuard fuzz: ${report.total} requests, seed ${report.seed}, ${report.elapsedMs}ms\n`);
+console.log(`Signet402 fuzz: ${report.total} requests, seed ${report.seed}, ${report.elapsedMs}ms\n`);
 console.log("category              total  failures");
 for (const row of report.byCategory) {
   console.log(

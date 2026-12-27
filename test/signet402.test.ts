@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  OrbitGuard,
+  Signet402,
   parseAmount,
   formatAmount,
   diffSettlement,
@@ -49,27 +49,27 @@ function codes(d: { violations: { code: string }[] }): string[] {
 }
 
 test("legitimate payment is allowed", () => {
-  const guard = new OrbitGuard(policy, NOW);
+  const guard = new Signet402(policy, NOW);
   const d = guard.authorize(req(), NOW);
   assert.equal(d.allowed, true);
   assert.deepEqual(d.violations, []);
 });
 
 test("subdomain of an allowlisted domain is allowed", () => {
-  const guard = new OrbitGuard(policy, NOW);
+  const guard = new Signet402(policy, NOW);
   const d = guard.authorize(req({ resource: "https://v2.api.example.com/x" }), NOW);
   assert.equal(d.allowed, true);
 });
 
 test("swapped recipient is blocked", () => {
-  const guard = new OrbitGuard(policy, NOW);
+  const guard = new Signet402(policy, NOW);
   const d = guard.authorize(req({ recipient: ATTACKER }), NOW);
   assert.equal(d.allowed, false);
   assert.ok(codes(d).includes("RECIPIENT_NOT_ALLOWED"));
 });
 
 test("lookalike domain is blocked", () => {
-  const guard = new OrbitGuard(policy, NOW);
+  const guard = new Signet402(policy, NOW);
   for (const resource of [
     "https://api.example.com.evil.io/x",
     "https://evilapi.example.com.attacker.net/x",
@@ -82,7 +82,7 @@ test("lookalike domain is blocked", () => {
 });
 
 test("wrong asset and wrong network are blocked", () => {
-  const guard = new OrbitGuard(policy, NOW);
+  const guard = new Signet402(policy, NOW);
   assert.ok(codes(guard.authorize(req({ asset: "XLM" }), NOW)).includes("ASSET_NOT_ALLOWED"));
   assert.ok(
     codes(guard.authorize(req({ network: "stellar-mainnet" }), NOW)).includes(
@@ -92,7 +92,7 @@ test("wrong asset and wrong network are blocked", () => {
 });
 
 test("over per-transaction limit is blocked; exactly at limit passes", () => {
-  const guard = new OrbitGuard(policy, NOW);
+  const guard = new Signet402(policy, NOW);
   const over = guard.authorize(req({ amount: "1.0000001", quotedAmount: "1.0000001" }), NOW);
   assert.ok(codes(over).includes("PER_TRANSACTION_LIMIT"));
   const at = guard.authorize(req({ amount: "1.00", quotedAmount: "1.00" }), NOW);
@@ -100,7 +100,7 @@ test("over per-transaction limit is blocked; exactly at limit passes", () => {
 });
 
 test("price above quote beyond tolerance is blocked; within +1% passes", () => {
-  const guard = new OrbitGuard(policy, NOW);
+  const guard = new Signet402(policy, NOW);
   const inflated = guard.authorize(req({ amount: "0.60", quotedAmount: "0.50" }), NOW);
   assert.ok(codes(inflated).includes("PRICE_ABOVE_QUOTE"));
   const within = guard.authorize(req({ amount: "0.505", quotedAmount: "0.50" }), NOW);
@@ -108,7 +108,7 @@ test("price above quote beyond tolerance is blocked; within +1% passes", () => {
 });
 
 test("expired request, stale quote, and far-future expiry are blocked", () => {
-  const guard = new OrbitGuard(policy, NOW);
+  const guard = new Signet402(policy, NOW);
   assert.ok(codes(guard.authorize(req({ expiresAt: NOW - 1 }), NOW)).includes("EXPIRED"));
   assert.ok(
     codes(guard.authorize(req({ quoteExpiresAt: NOW - 1 }), NOW)).includes("QUOTE_EXPIRED"),
@@ -119,7 +119,7 @@ test("expired request, stale quote, and far-future expiry are blocked", () => {
 });
 
 test("replay of an allowed nonce is blocked", () => {
-  const guard = new OrbitGuard(policy, NOW);
+  const guard = new Signet402(policy, NOW);
   const first = req({ nonce: "replay-me" });
   assert.equal(guard.authorize(first, NOW).allowed, true);
   const second = guard.authorize(req({ nonce: "replay-me" }), NOW);
@@ -128,7 +128,7 @@ test("replay of an allowed nonce is blocked", () => {
 });
 
 test("blocked attempt does not burn nonce or budget; corrected retry passes", () => {
-  const guard = new OrbitGuard(policy, NOW);
+  const guard = new Signet402(policy, NOW);
   const bad = guard.authorize(req({ nonce: "retry-me", recipient: ATTACKER }), NOW);
   assert.equal(bad.allowed, false);
   const good = guard.authorize(req({ nonce: "retry-me" }), NOW);
@@ -137,7 +137,7 @@ test("blocked attempt does not burn nonce or budget; corrected retry passes", ()
 });
 
 test("per-agent daily limit blocks the agent, not others; override raises it", () => {
-  const guard = new OrbitGuard(policy, NOW);
+  const guard = new Signet402(policy, NOW);
   for (let i = 0; i < 4; i++) {
     assert.equal(guard.authorize(req(), NOW).allowed, true); // 4 x 0.50 = 2.00 cap
   }
@@ -153,7 +153,7 @@ test("per-agent daily limit blocks the agent, not others; override raises it", (
 
 test("global daily limit blocks across agents", () => {
   const tight: Policy = { ...policy, maxDailyTotal: "1.00", maxDailyPerAgent: "10.00" };
-  const guard = new OrbitGuard(tight, NOW);
+  const guard = new Signet402(tight, NOW);
   assert.equal(guard.authorize(req({ agentId: "a" }), NOW).allowed, true);
   assert.equal(guard.authorize(req({ agentId: "b" }), NOW).allowed, true);
   const third = guard.authorize(req({ agentId: "c" }), NOW);
@@ -161,7 +161,7 @@ test("global daily limit blocks across agents", () => {
 });
 
 test("daily budget resets next UTC day; nonce replay protection does not", () => {
-  const guard = new OrbitGuard(policy, NOW);
+  const guard = new Signet402(policy, NOW);
   assert.equal(guard.authorize(req({ nonce: "day1", amount: "1.00", quotedAmount: "1.00" }), NOW).allowed, true);
   assert.equal(guard.authorize(req({ amount: "1.00", quotedAmount: "1.00" }), NOW).allowed, true);
   assert.ok(codes(guard.authorize(req(), NOW)).includes("AGENT_DAILY_LIMIT"));
@@ -179,7 +179,7 @@ test("daily budget resets next UTC day; nonce replay protection does not", () =>
 });
 
 test("invalid amounts are blocked (zero, negative, exponent, excess precision)", () => {
-  const guard = new OrbitGuard(policy, NOW);
+  const guard = new Signet402(policy, NOW);
   for (const amount of ["0", "-1", "1e3", "0.12345678", "abc", ""]) {
     const d = guard.authorize(req({ amount, quotedAmount: amount }), NOW);
     assert.equal(d.allowed, false, amount);
@@ -188,7 +188,7 @@ test("invalid amounts are blocked (zero, negative, exponent, excess precision)",
 });
 
 test("multiple violations are reported together with reasons", () => {
-  const guard = new OrbitGuard(policy, NOW);
+  const guard = new Signet402(policy, NOW);
   const d = guard.authorize(
     req({ recipient: ATTACKER, asset: "XLM", network: "solana", amount: "9.99", quotedAmount: "0.10" }),
     NOW,
@@ -257,7 +257,7 @@ test("differential: asset, network, and domain swaps are caught", () => {
 });
 
 test("audit log records allow, block, and settlement outcomes", () => {
-  const guard = new OrbitGuard(policy, NOW);
+  const guard = new Signet402(policy, NOW);
   guard.authorize(req({ nonce: "a1" }), NOW);
   guard.authorize(req({ nonce: "a2", recipient: ATTACKER }), NOW);
   guard.verifySettlement(preview, { ...preview, recipient: ATTACKER }, { agentId: "agent-1", nonce: "a1" }, NOW);

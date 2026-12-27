@@ -1,11 +1,11 @@
 /**
- * Adapter from x402 v2 wire terms to OrbitGuard policy terms.
+ * Adapter from x402 v2 wire terms to Signet402 policy terms.
  *
  * Structural types only: the core stays dependency-free, while examples wire
  * this to @x402/core, @x402/express, @x402/fetch and @x402/stellar. The
  * point of the adapter is ordering: decode the 402 challenge, run the guard,
  * and only sign a payment payload when the guard allows it. An auto-paying
- * fetch wrapper signs first and asks never; OrbitGuard asks first.
+ * fetch wrapper signs first and asks never; Signet402 asks first.
  */
 import type { PaymentRequest } from "./policy.ts";
 import { formatAmount } from "./policy.ts";

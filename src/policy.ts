@@ -1,5 +1,5 @@
 /**
- * OrbitGuard policy engine.
+ * Signet402 policy engine.
  *
  * Pure, dependency-free evaluation of an x402 payment request against a
  * declarative policy. Amounts are decimal strings (e.g. "1.25") parsed to
@@ -138,7 +138,7 @@ function domainAllowed(host: string, allowed: string[]): boolean {
 /**
  * Evaluate one payment request. Collects every violation (not just the
  * first) so the audit log explains the full picture in one decision.
- * Pure: does not mutate state; OrbitGuard records allowed payments.
+ * Pure: does not mutate state; Signet402 records allowed payments.
  */
 export function evaluatePayment(
   policy: Policy,

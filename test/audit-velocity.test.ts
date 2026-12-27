@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { OrbitGuard, verifyAuditLog } from "../src/guard.ts";
+import { Signet402, verifyAuditLog } from "../src/guard.ts";
 import { demoPolicy, DEMO_SELLER } from "../src/scenarios.ts";
 import type { PaymentRequest } from "../src/policy.ts";
 
@@ -22,7 +22,7 @@ function request(nonce: string, patch: Partial<PaymentRequest> = {}): PaymentReq
 }
 
 test("audit log is hash-chained and verifies end to end", () => {
-  const guard = new OrbitGuard(demoPolicy(), NOW);
+  const guard = new Signet402(demoPolicy(), NOW);
   guard.authorize(request("a1"), NOW);
   guard.authorize(request("a2", { recipient: "GATTACKER" }), NOW);
   guard.verifySettlement(
@@ -39,7 +39,7 @@ test("audit log is hash-chained and verifies end to end", () => {
 });
 
 test("audit tampering is detected: edit, delete, reorder, truncate-and-extend", () => {
-  const guard = new OrbitGuard(demoPolicy(), NOW);
+  const guard = new Signet402(demoPolicy(), NOW);
   guard.authorize(request("b1"), NOW);
   guard.authorize(request("b2", { recipient: "GATTACKER" }), NOW);
   guard.authorize(request("b3"), NOW);
@@ -66,7 +66,7 @@ test("audit tampering is detected: edit, delete, reorder, truncate-and-extend", 
 
 test("velocity cap blocks drain-by-many-small-payments, then recovers", () => {
   const policy = { ...demoPolicy(), maxPaymentsPerMinutePerAgent: 3 };
-  const guard = new OrbitGuard(policy, NOW);
+  const guard = new Signet402(policy, NOW);
   for (let i = 0; i < 3; i++) {
     assert.equal(guard.authorize(request(`v${i}`), NOW).allowed, true);
   }
@@ -81,7 +81,7 @@ test("velocity cap blocks drain-by-many-small-payments, then recovers", () => {
 test("velocity cap is opt-in: policies without it behave as before", () => {
   const policy = demoPolicy();
   delete policy.maxPaymentsPerMinutePerAgent;
-  const guard = new OrbitGuard(policy, NOW);
+  const guard = new Signet402(policy, NOW);
   for (let i = 0; i < 10; i++) {
     assert.equal(guard.authorize(request(`w${i}`, { amount: "0.01", quotedAmount: "0.01" }), NOW).allowed, true);
   }
